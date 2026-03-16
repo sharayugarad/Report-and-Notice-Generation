@@ -1,0 +1,51 @@
+# Web Frameworks and API Servers
+fastapi==0.116.1                        # Modern, high-performance web framework for building APIs
+uvicorn==0.35.0                         # ASGI server for running FastAPI applications
+Flask==3.1.1                            # Lightweight WSGI web framework for building web applications
+
+# Application Framework
+streamlit==1.48.1                       # Framework for building interactive data applications
+
+# Data Processing and Excel Operations
+pandas==2.3.1                           # Powerful data manipulation and analysis library
+openpyxl==3.1.5                         # Library for reading/writing Excel xlsx/xlsm files
+XlsxWriter==3.2.5                       # Alternative library for creating Excel xlsx files
+
+# Document, PDF and Image Processing
+python-docx==1.2.0                      # Library for creating and updating Microsoft Word (.docx) files
+pymupdf==1.26.4                         # Python bindings for MuPDF (PDF, XPS, EPUB document manipulation)
+lxml==6.0.0                             # Library for processing XML and HTML (dependency for python-docx)
+Pillow==11.3.0                          # Python Imaging Library (Fork) for image processing
+docx2pdf==0.1.8                         # Convert DOCX to PDF (requires Word on Windows/macOS)
+
+# Data Validation and Utilities
+email-validator==2.2.0                  # Library for email address validation
+phonenumbers==9.0.12                    # Library for parsing, formatting, and validating phone numbers
+requests==2.32.5                        # HTTP library for making API requests
+tqdm==4.67.1                            # Progress bar utility for loops and operations
+python-dotenv==1.1.1                    # Loads environment variables from .env files
+python-dateutil==2.9.0.post0            # Extensions to the standard datetime module
+
+# Development Tools (Optional)
+ipykernel==6.30.1                       # IPython kernel for Jupyter notebooks
+
+# Windows-Specific Dependencies
+pywin32==311; sys_platform == "win32"  # Python for Windows extensions (Windows only)
+
+# OCR (Optical Character Recognition)
+pytesseract==0.3.13                    # Python wrapper for Google's Tesseract-OCR Engine
+
+
+
+
+# AWS Linux compatibility
+    # Ubuntu/Debian:
+        # sudo apt-get update && sudo apt-get install -y libreoffice libreoffice-writer
+        # sudo apt-get update && sudo apt-get install -y tesseract-ocr
+
+    # Amazon Linux / RHEL:
+        # sudo yum install -y libreoffice
+        # sudo yum install -y tesseract
+# Docker
+    # add `apt-get install libreoffice` line in the Dockerfile.
+    # RUN apt-get update && apt-get install -y tesseract-ocr libtesseract-dev
