@@ -84,11 +84,19 @@ if not st.session_state.authenticated:
 # MAIN APPLICATION (ONLY RUNS AFTER LOGIN)
 # -----------------------
 
-# Logout button in sidebar
+# Sidebar: user info + navigation
 with st.sidebar:
     st.write(f"👤 **{st.session_state.username}**")
     if st.button("Logout", use_container_width=True):
         logout()
+
+    st.write("---")
+
+    page = st.radio(
+        "Navigation",
+        ["📊 Reports & Notices", "🧹 Deduplication", "📤 Upload & Clean"],
+        label_visibility="collapsed",
+    )
 
 # -----------------------
 # INTERNAL IMPORTS
@@ -119,8 +127,6 @@ from notice_generation.api_service.notice_logic import generate_notices_zip
 # --------------------
 
 import pandas as pd
-
-st.title("Generate Reports & Notices")
 
 try:
     REFERENCE_DF = pd.read_excel(find_uszips_xlsx())
@@ -459,89 +465,180 @@ def dedupe_leads(df: pd.DataFrame) -> pd.DataFrame:
 
     return out
 
-# -----------
-# DATA INPUTS
-# -----------
-st.write("### Inputs")
+# =============================================
+# PAGE ROUTING — based on sidebar navigation
+# =============================================
 
-# Fetch campaign names from Zoho API
-try:
-    campaigns = fetch_campaign_names(case_approach="Mass Arbitration")
-except Exception as e:
-    st.error(f"Could not fetch campaigns: {e}")
-    campaigns = []
+if page == "📊 Reports & Notices":
+    # -----------
+    # DATA INPUTS
+    # -----------
+    st.title("Generate Reports & Notices")
+    st.write("### Inputs")
 
-campaign_name = st.selectbox(
-    "Campaign Name",
-    campaigns,
-    index=0 if campaigns else None,
-    placeholder="Choose a campaign"
-)
+    # Fetch campaign names from Zoho API
+    try:
+        campaigns = fetch_campaign_names(case_approach="Mass Arbitration")
+    except Exception as e:
+        st.error(f"Could not fetch campaigns: {e}")
+        campaigns = []
 
-lead_statuses = st.multiselect(
-    "Lead Status (multi-select)",
-    options=STATUS_OPTIONS,
-)
+    campaign_name = st.selectbox(
+        "Campaign Name",
+        campaigns,
+        index=0 if campaigns else None,
+        placeholder="Choose a campaign"
+    )
 
-notice_status_option = st.radio(
-    "Notice Status",
-    ["All Clients", "Notice Sent Clients", "Notice Not Sent Clients"],
-    horizontal=True,
-    help="Filter reports by whether notices have been sent.",
-)
+    lead_statuses = st.multiselect(
+        "Lead Status (multi-select)",
+        options=STATUS_OPTIONS,
+    )
 
-with st.expander("Advanced"):
-    tag_exclude = st.text_input("Exclude Tag", value="Duplicate Record")
-    uploaded_template = st.file_uploader("Upload Notice Template (.docx)", type=["docx"])
-    default_template_path = st.text_input("OR template path on this machine (optional)", value="")
+    notice_status_option = st.radio(
+        "Notice Status",
+        ["All Clients", "Notice Sent Clients", "Notice Not Sent Clients"],
+        horizontal=True,
+        help="Filter reports by whether notices have been sent.",
+    )
 
-# Map radio selection to the value expected by fetch_zoho_data
-_NOTICE_STATUS_MAP = {
-    "Notice Sent Clients": "true",
-    "Notice Not Sent Clients": "false",
-    "All Clients": "all",
-}
-notice_sent_value = _NOTICE_STATUS_MAP[notice_status_option]
+    exclude_tag_option = st.selectbox(
+        "Exclude Tag",
+        options=["Duplicate Record", "None"],
+        index=0,
+        help="Filter out records with this tag. Select 'None' to include all records.",
+    )
+    tag_exclude = "" if exclude_tag_option == "None" else exclude_tag_option
 
-st.write("---")
-tab_reports, tab_dedup, tab_upload, tab_notices = st.tabs([
-    "📊 Reports", "🧹 Deduplication", "📤 Upload & Clean", "📄 Notices"
-])
+    with st.expander("Advanced"):
+        uploaded_template = st.file_uploader("Upload Notice Template (.docx)", type=["docx"])
+        default_template_path = st.text_input("OR template path on this machine (optional)", value="")
 
-# ----------------
-# TAB 1: GENERATE REPORTS
-# ----------------
-with tab_reports:
-    if st.button("Generate Reports", use_container_width=True):
-        if not campaign_name or not lead_statuses:
-            st.error("Please provide Campaign Name and choose at least one Lead Status.")
-        else:
-            with st.spinner("Generating cleaned reports…"):
-                try:
-                    zip_buf = generate_reports(
-                        campaign_name=campaign_name,
-                        selected_statuses=lead_statuses,
-                        tag_exclude=tag_exclude,
-                        notice_sent=notice_sent_value,
-                    )
-                    fname = f"reports_{campaign_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
-                    st.success("Done.")
-                    st.download_button(
-                        "Download Reports ZIP",
-                        data=zip_buf.getvalue(),
-                        file_name=fname,
-                        mime="application/zip",
-                        use_container_width=True,
-                    )
-                except Exception as e:
-                    st.error(f"Error while generating reports: {e}")
+    # Map radio selection to the value expected by fetch_zoho_data
+    _NOTICE_STATUS_MAP = {
+        "Notice Sent Clients": "true",
+        "Notice Not Sent Clients": "false",
+        "All Clients": "all",
+    }
+    notice_sent_value = _NOTICE_STATUS_MAP[notice_status_option]
 
-# ----------------
-# TAB 2: LEAD DEDUPLICATION
-# ----------------
-with tab_dedup:
-    st.subheader("Lead Deduplication Platform")
-    dedup_file = st.file_uploader("Upload CSV/Excel", type=["csv", "xlsx"])
+    st.write("---")
+    tab_reports, tab_notices = st.tabs([
+        "📊 Reports", "📄 Notices"
+    ])
+
+    # ----------------
+    # TAB 1: GENERATE REPORTS
+    # ----------------
+    with tab_reports:
+        if st.button("Generate Reports", use_container_width=True):
+            if not campaign_name or not lead_statuses:
+                st.error("Please provide Campaign Name and choose at least one Lead Status.")
+            else:
+                with st.spinner("Generating cleaned reports…"):
+                    try:
+                        zip_buf = generate_reports(
+                            campaign_name=campaign_name,
+                            selected_statuses=lead_statuses,
+                            tag_exclude=tag_exclude,
+                            notice_sent=notice_sent_value,
+                        )
+                        fname = f"reports_{campaign_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+                        st.success("Done.")
+                        st.download_button(
+                            "Download Reports ZIP",
+                            data=zip_buf.getvalue(),
+                            file_name=fname,
+                            mime="application/zip",
+                            use_container_width=True,
+                        )
+                    except Exception as e:
+                        st.error(f"Error while generating reports: {e}")
+
+    # ----------------
+    # TAB 2: GENERATE NOTICES
+    # ----------------
+    with tab_notices:
+        # --- Data source selection ---
+        notice_source = st.radio(
+            "Data source",
+            ["Fetch from CRM", "Upload Excel/CSV"],
+            horizontal=True,
+            key="notice_data_source",
+        )
+
+        notice_upload_df = None
+        if notice_source == "Upload Excel/CSV":
+            notice_file = st.file_uploader(
+                "Upload Excel/CSV for notices", type=["xlsx", "csv"], key="notice_upload_file"
+            )
+            if notice_file:
+                if notice_file.name.lower().endswith(".csv"):
+                    notice_upload_df = pd.read_csv(notice_file)
+                else:
+                    notice_upload_df = pd.read_excel(notice_file)
+                st.write("### Preview (first 5 rows):")
+                st.dataframe(notice_upload_df.head())
+                st.info(f"Total rows: {len(notice_upload_df)}")
+
+        # --- Generate button ---
+        if st.button("Generate Notices", type="primary", use_container_width=True):
+
+            # Validation: CRM mode needs campaign + statuses; Upload mode needs a file
+            if notice_source == "Fetch from CRM" and (not campaign_name or not lead_statuses):
+                st.error("Please provide Campaign Name and choose at least one Lead Status.")
+            elif notice_source == "Upload Excel/CSV" and notice_upload_df is None:
+                st.error("Please upload an Excel or CSV file first.")
+            else:
+                # CHOOSE TEMPLATE SOURCE: UPLOADED FILE BYTES TAKE PRECEDENCE
+                template_path = None
+                template_bytes = None
+
+                if uploaded_template is not None:
+                    uploaded_template.seek(0)
+                    template_bytes = uploaded_template.read()
+                    template_path = None
+                elif default_template_path.strip():
+                    template_path = default_template_path.strip()
+                    template_bytes = None
+                else:
+                    st.error("Please upload a DOCX template or provide a valid template path.")
+                    st.stop()
+
+                with st.spinner("Generating notices…"):
+                    try:
+                        zip_buf = generate_notices_zip(
+                            reference_df=REFERENCE_DF,
+                            campaign_name=campaign_name or "uploaded",
+                            selected_statuses=lead_statuses if notice_source == "Fetch from CRM" else None,
+                            tag_exclude=tag_exclude,
+                            notice_sent=notice_sent_value,
+                            template_path=template_path,
+                            template_bytes=template_bytes,
+                            input_df=notice_upload_df,
+                        )
+
+                        label = campaign_name or "uploaded"
+                        fname = f"notices_{label}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+                        st.success("Done.")
+                        st.download_button(
+                            "Download Notices ZIP",
+                            data=zip_buf.getvalue(),
+                            file_name=fname,
+                            mime="application/zip",
+                            use_container_width=True,
+                        )
+                    except Exception as e:
+                        st.error(f"Error while generating notices: {e}")
+
+# =============================================
+# PAGE: DEDUPLICATION
+# =============================================
+elif page == "🧹 Deduplication":
+    st.title("Lead Deduplication Platform")
+    st.write("Upload a CSV or Excel file to find and flag duplicate leads.")
+
+    dedup_file = st.file_uploader("Upload CSV/Excel", type=["csv", "xlsx"], key="dedup_file")
 
     if dedup_file:
         # Read as strings to preserve formatting
@@ -589,11 +686,11 @@ with tab_dedup:
                 use_container_width=True,
             )
 
-# ----------------
-# TAB 3: UPLOAD & CLEAN
-# ----------------
-with tab_upload:
-    st.subheader("Upload & Clean Local Data")
+# =============================================
+# PAGE: UPLOAD & CLEAN
+# =============================================
+elif page == "📤 Upload & Clean":
+    st.title("Upload & Clean Local Data")
     st.write("Upload a local Excel or CSV file to run the same cleaning & validation pipeline used for CRM data.")
 
     upload_file = st.file_uploader(
@@ -650,79 +747,3 @@ with tab_upload:
                     )
                 except Exception as e:
                     st.error(f"Error while cleaning data: {e}")
-
-# ----------------
-# TAB 4: GENERATE NOTICES
-# ----------------
-with tab_notices:
-    # --- Data source selection ---
-    notice_source = st.radio(
-        "Data source",
-        ["Fetch from CRM", "Upload Excel/CSV"],
-        horizontal=True,
-        key="notice_data_source",
-    )
-
-    notice_upload_df = None
-    if notice_source == "Upload Excel/CSV":
-        notice_file = st.file_uploader(
-            "Upload Excel/CSV for notices", type=["xlsx", "csv"], key="notice_upload_file"
-        )
-        if notice_file:
-            if notice_file.name.lower().endswith(".csv"):
-                notice_upload_df = pd.read_csv(notice_file)
-            else:
-                notice_upload_df = pd.read_excel(notice_file)
-            st.write("### Preview (first 5 rows):")
-            st.dataframe(notice_upload_df.head())
-            st.info(f"Total rows: {len(notice_upload_df)}")
-
-    # --- Generate button ---
-    if st.button("Generate Notices", type="primary", use_container_width=True):
-
-        # Validation: CRM mode needs campaign + statuses; Upload mode needs a file
-        if notice_source == "Fetch from CRM" and (not campaign_name or not lead_statuses):
-            st.error("Please provide Campaign Name and choose at least one Lead Status.")
-        elif notice_source == "Upload Excel/CSV" and notice_upload_df is None:
-            st.error("Please upload an Excel or CSV file first.")
-        else:
-            # CHOOSE TEMPLATE SOURCE: UPLOADED FILE BYTES TAKE PRECEDENCE
-            template_path = None
-            template_bytes = None
-
-            if uploaded_template is not None:
-                uploaded_template.seek(0)
-                template_bytes = uploaded_template.read()
-                template_path = None
-            elif default_template_path.strip():
-                template_path = default_template_path.strip()
-                template_bytes = None
-            else:
-                st.error("Please upload a DOCX template or provide a valid template path.")
-                st.stop()
-
-            with st.spinner("Generating notices…"):
-                try:
-                    zip_buf = generate_notices_zip(
-                        reference_df=REFERENCE_DF,
-                        campaign_name=campaign_name or "uploaded",
-                        selected_statuses=lead_statuses if notice_source == "Fetch from CRM" else None,
-                        tag_exclude=tag_exclude,
-                        notice_sent=notice_sent_value,
-                        template_path=template_path,
-                        template_bytes=template_bytes,
-                        input_df=notice_upload_df,
-                    )
-
-                    label = campaign_name or "uploaded"
-                    fname = f"notices_{label}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
-                    st.success("Done.")
-                    st.download_button(
-                        "Download Notices ZIP",
-                        data=zip_buf.getvalue(),
-                        file_name=fname,
-                        mime="application/zip",
-                        use_container_width=True,
-                    )
-                except Exception as e:
-                    st.error(f"Error while generating notices: {e}")

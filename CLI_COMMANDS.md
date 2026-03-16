@@ -39,6 +39,9 @@
     8. To deactivate the virtual environment:
         deactivate
 
+    9. To delete the virtual environment:
+       rm -rf name_of_your_venv
+
 # To execute the code
     streamlit run src/notice_generation/ui/app.py
 

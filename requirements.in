@@ -1,0 +1,36 @@
+# Web Frameworks and API Servers
+fastapi
+uvicorn
+Flask
+
+# Application Framework
+streamlit
+
+# Data Processing and Excel Operations
+pandas
+openpyxl
+XlsxWriter
+
+# Document, PDF and Image Processing
+python-docx
+pymupdf
+lxml
+Pillow
+docx2pdf
+
+# Data Validation and Utilities
+email-validator
+phonenumbers
+requests
+tqdm
+python-dotenv
+python-dateutil
+
+# Development Tools (Optional)
+ipykernel
+
+# Windows-Specific Dependencies
+pywin32; sys_platform == "win32"
+
+# OCR (Optical Character Recognition)
+pytesseract
